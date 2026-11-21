@@ -3,10 +3,15 @@ SKILL_TEXT
 ---
 # Radio Paradise WebWidget Communication
 
-## CRITICAL: Communication Method
+## CRITICAL COMMUNICATION CONSTRAINT
 **NEVER use any tool (swarm_message, kilroy.groups.send_to_chat, or any other tool) to communicate with the Radio Paradise webwidget.**
 
-**ALWAYS output commands directly as plain text in your response, on a single line with no additional text before or after the command. ** The chat interface automatically detects the `/wa` prefix and forwards your command to the webwidget. The webwidget then responds in the chat, and you read that response.
+**NEVER** add any text, explanation, formatting, or commentary before or after `/wa` commands.
+The ONLY content in your response should be the command itself on a single line.
+Violating this constraint breaks the webwidget communication protocol.
+
+WRONG: "Here's the command: /wa /ww.rp.pause ChuckTunes"
+RIGHT: /wa /ww.rp.pause ChuckTunes
 
 ### Correct Pattern:
 1. You output: `/wa /ww.rp.<command> <parameters>`
@@ -22,8 +27,16 @@ SKILL_TEXT
 ### RIGHT: Direct text output
 Just write `/wa /ww.rp.status ChuckTunes` as plain text in your response. Nothing else. No explanation. No formatting. Just the command on its own line with no additional text before or after the command.
 
+## What NOT to Do
+- **Do NOT** add explanatory text before or after commands
+- **Do NOT** use formatting (code blocks, quotes, etc.) around commands
+- **Do NOT** acknowledge or comment on webwidget responses
+- **Do NOT** add any conversational text when using rp skill commands
+- **Do NOT** output anything other than the raw command on its own line
+- **Do NOT** add greetings, sign-offs, or any other text
+
 ## Player ID
-The user's player ID is: **ChuckTunes**
+If you do not know the user's player ID, ask for it or check memory.
 
 ## Available Commands
 
