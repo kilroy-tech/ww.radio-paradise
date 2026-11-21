@@ -1,0 +1,1925 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Radio Paradise Now Playing</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --widget-width: min(1060px, 96vw);
+      --widget-top-gap: 2vw;
+      --hero-padding: 22px;
+      --corner-button-size: 22px;
+      --info-button-right: calc((100% - var(--widget-width)) / 2 + var(--hero-padding) + 13px - var(--corner-button-size) / 2);
+      --bg-0: #08131a;
+      --bg-1: #0f2430;
+      --panel: rgba(9, 24, 31, 0.78);
+      --panel-2: rgba(14, 34, 44, 0.82);
+      --line: rgba(143, 206, 225, 0.22);
+      --ink: #e9f4f8;
+      --muted: #9cb8c2;
+      --accent: #34d6b3;
+      --accent-2: #76c8ff;
+      --danger: #ff7a7a;
+      --shadow: 0 18px 44px rgba(0, 0, 0, 0.34);
+      --radius: 18px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      min-height: 100%;
+      font-family: "Space Grotesk", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 8% 12%, rgba(118, 200, 255, 0.14), transparent 38%),
+        radial-gradient(circle at 82% 4%, rgba(52, 214, 179, 0.16), transparent 44%),
+        linear-gradient(180deg, var(--bg-1), var(--bg-0));
+      background-attachment: fixed;
+    }
+
+    .grain {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0.09;
+      background-image: radial-gradient(circle at 1px 1px, #ffffff 1px, transparent 0);
+      background-size: 5px 5px;
+    }
+
+    .wrap {
+      width: var(--widget-width);
+      height: 100dvh;
+      margin: 0 auto;
+      padding: var(--widget-top-gap) 0 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      animation: fade-up 360ms ease-out;
+    }
+
+    .hero {
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: linear-gradient(140deg, rgba(11, 32, 42, 0.8), rgba(9, 26, 35, 0.76));
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(6px);
+      padding: var(--hero-padding);
+      flex: 0 0 auto;
+    }
+
+    .hero-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .title {
+      margin: 0;
+      font-size: clamp(1.3rem, 2.2vw, 2rem);
+      letter-spacing: 0.01em;
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    .status {
+      margin: 0 0 0 auto;
+      max-width: 100%;
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 0.72rem;
+      color: #bfe4f2;
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      gap: 9px;
+      text-align: right;
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+
+    #statusText {
+      min-width: 0;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
+    .status.error {
+      color: var(--danger);
+    }
+
+    .player-id-button {
+      border: 1px solid rgba(143, 206, 225, 0.26);
+      border-radius: 6px;
+      background: rgba(52, 214, 179, 0.08);
+      color: #bfe4f2;
+      font: inherit;
+      padding: 3px 7px;
+      cursor: pointer;
+    }
+
+    .player-id-button.unset {
+      color: var(--danger);
+      border-color: rgba(255, 122, 122, 0.42);
+      background: rgba(255, 122, 122, 0.1);
+    }
+
+    .player-id-dialog {
+      width: min(320px, calc(100vw - 32px));
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: #0d2330;
+      color: var(--ink);
+      box-shadow: var(--shadow);
+      padding: 16px;
+    }
+
+    .player-id-dialog::backdrop {
+      background: rgba(0, 0, 0, 0.48);
+    }
+
+    .player-id-dialog form {
+      display: grid;
+      gap: 12px;
+    }
+
+    .player-id-dialog label {
+      display: grid;
+      gap: 6px;
+      color: var(--muted);
+      font-size: 0.82rem;
+    }
+
+    .player-id-dialog input {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--ink);
+      font: 500 0.92rem "IBM Plex Mono", monospace;
+      padding: 9px 10px;
+    }
+
+    .dialog-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .dialog-actions button {
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: rgba(52, 214, 179, 0.12);
+      color: var(--ink);
+      cursor: pointer;
+      font: 600 0.82rem "Space Grotesk", sans-serif;
+      padding: 7px 11px;
+    }
+
+    .dialog-actions button[value="cancel"] {
+      background: transparent;
+      color: var(--muted);
+    }
+
+    .info-button {
+      position: fixed;
+      top: 10px;
+      right: calc(var(--info-button-right) - var(--corner-button-size) - 2px);
+      z-index: 1000;
+      width: var(--corner-button-size);
+      height: var(--corner-button-size);
+      padding: 0;
+      border: 1px solid var(--line);
+      border-radius: 50%;
+      background: rgba(9, 24, 31, 0.72);
+      color: var(--muted);
+      font: 700 0.72rem "IBM Plex Mono", monospace;
+      line-height: 1;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+    }
+
+    .info-button:hover {
+      color: var(--ink);
+      border-color: var(--accent-2);
+    }
+
+    #infoButton {
+      right: var(--info-button-right);
+    }
+
+    .reload-button {
+      font-size: 1rem;
+    }
+
+    .info-dialog {
+      width: min(420px, calc(100vw - 32px));
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: #0d2330;
+      color: var(--ink);
+      box-shadow: var(--shadow);
+      padding: 16px;
+    }
+
+    .info-dialog::backdrop {
+      background: rgba(0, 0, 0, 0.48);
+    }
+
+    .info-dialog h2 {
+      margin: 0 0 12px;
+      font-size: 1rem;
+    }
+
+    .info-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 0.78rem;
+    }
+
+    .info-table th,
+    .info-table td {
+      text-align: left;
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--line);
+      vertical-align: top;
+    }
+
+    .info-table th {
+      color: var(--muted);
+      font-weight: 500;
+      white-space: nowrap;
+      width: 1%;
+    }
+
+    .info-table td {
+      max-width: 260px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      cursor: default;
+    }
+
+    .info-dialog .dialog-actions {
+      margin-top: 12px;
+    }
+
+    .refresh-ring {
+      --refresh-progress: 0%;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      flex: 0 0 24px;
+      display: grid;
+      place-items: center;
+      background: conic-gradient(var(--accent) var(--refresh-progress), rgba(156, 184, 194, 0.2) 0);
+      position: relative;
+    }
+
+    .refresh-ring::after {
+      content: "";
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--bg-1);
+    }
+
+    .now {
+      margin-top: 16px;
+      display: grid;
+      grid-template-columns: 136px 1fr;
+      grid-template-rows: auto auto auto;
+      gap: 14px;
+      align-items: start;
+    }
+
+    .song-info {
+      grid-column: 2;
+      grid-row: 1;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 14px;
+      align-items: start;
+      min-width: 0;
+    }
+
+    .song-info > div:first-child {
+      min-width: 0;
+    }
+
+    .progress-panel {
+      grid-column: 2;
+      grid-row: 2;
+      container-type: inline-size;
+      container-name: song-timing;
+      min-width: 0;
+    }
+
+    .cover {
+      grid-column: 1;
+      grid-row: 1 / span 3;
+      width: 136px;
+      height: 136px;
+      border-radius: 14px;
+      object-fit: cover;
+      border: 1px solid var(--line);
+      box-shadow: 0 10px 22px rgba(0, 0, 0, 0.25);
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .song-title {
+      margin: 0;
+      font-size: clamp(1.1rem, 1.8vw, 1.5rem);
+      line-height: 1.22;
+    }
+
+    .rating-indicator {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: #53656c;
+      color: rgba(233, 244, 248, 0.58);
+      font: 500 0.78rem "IBM Plex Mono", monospace;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+      flex-shrink: 0;
+    }
+
+    .rating-indicator.empty {
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    .meta {
+      margin-top: 6px;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    .tiny {
+      margin-top: 10px;
+      font-family: "IBM Plex Mono", monospace;
+      color: #abcbdb;
+      font-size: 0.79rem;
+      line-height: 1.4;
+    }
+
+    .progress-wrap {
+      margin-top: 0;
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 7px;
+      appearance: none;
+      display: block;
+      border: 0;
+      border-radius: 999px;
+      overflow: hidden;
+      background: rgba(156, 184, 194, 0.2);
+    }
+
+    .progress-track::-webkit-progress-bar {
+      background: rgba(156, 184, 194, 0.2);
+      border-radius: 999px;
+    }
+
+    .progress-track::-webkit-progress-value {
+      background: var(--accent);
+      border-radius: 999px;
+      transition: width 900ms linear;
+    }
+
+    .progress-track::-moz-progress-bar {
+      background: var(--accent);
+      border-radius: 999px;
+    }
+
+    .progress-meta {
+      font-family: "IBM Plex Mono", monospace;
+      color: var(--ink);
+      font-size: 0.75rem;
+      line-height: 1;
+      min-width: 5ch;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .progress-duration,
+    .progress-remaining {
+      text-align: right;
+    }
+
+    .progress-remaining {
+      display: none;
+    }
+
+    @container song-timing (max-width: 260px) {
+      .progress-wrap {
+        grid-template-columns: minmax(0, 1fr) auto;
+      }
+
+      .progress-elapsed,
+      .progress-duration {
+        display: none;
+      }
+
+      .progress-remaining {
+        display: block;
+      }
+    }
+
+    .history {
+      display: flex;
+      flex-direction: column;
+      flex: 1 1 0;
+      min-height: calc(var(--history-heading-height, 48px) + var(--history-row-height, 77px) + 2px);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--panel);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .history.collapsed {
+      flex: 0 0 auto;
+      min-height: 0;
+    }
+
+    .history.collapsed .rows {
+      display: none;
+    }
+
+    .history-head {
+      display: flex;
+      flex: 0 0 auto;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 16px;
+      background: linear-gradient(180deg, rgba(19, 46, 58, 0.86), rgba(13, 35, 45, 0.75));
+      border-bottom: 1px solid var(--line);
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .toggle-arrow {
+      transition: transform 200ms ease;
+      font-size: 1rem;
+    }
+
+    .history.collapsed .toggle-arrow {
+      transform: rotate(-90deg);
+    }
+
+    .compact .now {
+      grid-template-columns: 88px 1fr;
+      gap: 10px;
+    }
+
+    .compact .cover {
+      width: 88px;
+      height: 88px;
+      border-radius: 10px;
+    }
+
+    .compact .song-title {
+      font-size: 1.1rem;
+    }
+
+    .compact .meta {
+      font-size: 0.9rem;
+    }
+
+    .compact .tiny {
+      font-size: 0.75rem;
+      margin-top: 6px;
+    }
+
+    .compact .row {
+      grid-template-columns: 42px minmax(0, 1fr);
+      padding: 8px 12px;
+      gap: 10px;
+    }
+
+    .compact .mini {
+      width: 42px;
+      height: 42px;
+    }
+
+    .compact .track {
+      font-size: 0.88rem;
+    }
+
+    .player {
+      grid-column: 2;
+      grid-row: 3;
+      margin-top: 0;
+      display: flex;
+      flex-wrap: wrap;
+      min-width: 0;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 14px;
+      background: var(--panel-2);
+      border-radius: 12px;
+      border: 1px solid var(--line);
+    }
+
+    .play-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      border: 1px solid var(--line);
+      background: rgba(52, 214, 179, 0.12);
+      color: var(--accent);
+      font-size: 1.1rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 120ms ease, border-color 120ms ease;
+      flex-shrink: 0;
+    }
+
+    .play-btn:hover {
+      background: rgba(52, 214, 179, 0.22);
+      border-color: var(--accent);
+    }
+
+    .play-btn:active {
+      background: rgba(52, 214, 179, 0.32);
+    }
+
+    .play-btn.playing {
+      background: rgba(255, 122, 122, 0.18);
+      border-color: var(--danger);
+      color: var(--danger);
+    }
+
+    .play-btn.playing::before {
+      content: "";
+      box-sizing: border-box;
+      width: 12px;
+      height: 12px;
+      border-left: 4px solid currentColor;
+      border-right: 4px solid currentColor;
+    }
+
+    .play-btn.playing:hover {
+      background: rgba(255, 122, 122, 0.28);
+    }
+
+    .player-label {
+      font-size: 0.82rem;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .channel-select {
+      min-width: 140px;
+      padding: 7px 28px 7px 9px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: rgba(52, 214, 179, 0.12);
+      color: var(--ink);
+      font: 500 0.82rem "IBM Plex Mono", monospace;
+      cursor: pointer;
+    }
+
+    .channel-select:focus {
+      outline: 1px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .volume-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-left: auto;
+    }
+
+    .volume-icon {
+      font-size: 0.9rem;
+      color: var(--muted);
+      flex-shrink: 0;
+    }
+
+    .volume-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 80px;
+      height: 4px;
+      border-radius: 2px;
+      background: rgba(156, 184, 194, 0.2);
+      outline: none;
+      cursor: pointer;
+    }
+
+    .volume-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--accent);
+      cursor: pointer;
+      border: 2px solid var(--bg-1);
+    }
+
+    .volume-slider::-moz-range-thumb {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--accent);
+      cursor: pointer;
+      border: 2px solid var(--bg-1);
+    }
+
+    .volume-slider:focus {
+      outline: none;
+    }
+
+    @media (max-width: 640px) {
+      .player {
+        padding: 8px 12px;
+        gap: 10px;
+      }
+
+      .play-btn {
+        width: 36px;
+        height: 36px;
+        font-size: 1rem;
+      }
+
+      .volume-slider {
+        width: 64px;
+      }
+    }
+
+    .song-link {
+      color: inherit;
+      text-decoration: none;
+      cursor: pointer;
+      border-bottom: 1px solid rgba(52, 214, 179, 0.3);
+      transition: border-color 120ms ease;
+    }
+
+    .song-link:hover {
+      border-bottom-color: rgba(52, 214, 179, 0.7);
+    }
+
+    .rows {
+      flex: 1 1 0;
+      min-height: 0;
+      overflow: auto;
+    }
+
+    .rows::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+
+    .rows::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    .rows::-webkit-scrollbar-thumb {
+      background: var(--muted);
+      border-radius: 3px;
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: 56px minmax(0, 1fr);
+      gap: 12px;
+      align-items: center;
+      padding: 10px 14px;
+      border-bottom: 1px solid rgba(143, 206, 225, 0.12);
+      opacity: 0;
+      transform: translateY(8px);
+      animation: row-in 220ms ease forwards;
+    }
+
+    .row:last-child {
+      border-bottom: none;
+    }
+
+    .t {
+      margin-top: 3px;
+      font-family: "IBM Plex Mono", monospace;
+      color: var(--muted);
+      font-size: 0.72rem;
+      white-space: nowrap;
+    }
+
+    .mini {
+      width: 56px;
+      height: 56px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      object-fit: cover;
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .track {
+      font-size: 0.95rem;
+      line-height: 1.3;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .track b {
+      font-weight: 700;
+    }
+
+    .track span {
+      color: var(--muted);
+    }
+
+    @keyframes fade-up {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes row-in {
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @media (max-width: 640px) {
+      :root {
+        --widget-width: 98vw;
+        --widget-top-gap: 1vw;
+      }
+
+      .title {
+        font-size: clamp(1.1rem, 1.8vw, 1.4rem);
+      }
+
+      .now {
+        grid-template-columns: 100px minmax(0, 1fr);
+      }
+
+      .song-info {
+        grid-column: 2;
+        grid-row: 1;
+      }
+
+      .progress-panel,
+      .player {
+        grid-column: 1 / -1;
+      }
+
+      .cover {
+        grid-column: 1;
+        grid-row: 1;
+        width: 100px;
+        height: 100px;
+      }
+
+      .song-title {
+        font-size: 1rem;
+      }
+
+      .meta {
+        font-size: 0.9rem;
+      }
+
+      .tiny {
+        font-size: 0.75rem;
+        margin-top: 6px;
+      }
+
+      .row {
+        grid-template-columns: 44px minmax(0, 1fr);
+        padding: 8px 12px;
+        gap: 10px;
+      }
+
+      .mini {
+        width: 44px;
+        height: 44px;
+      }
+
+      .track {
+        font-size: 0.88rem;
+      }
+    }
+
+    @media (max-width: 480px) {
+      :root {
+        --widget-width: 95vw;
+        --widget-top-gap: 2.5vw;
+        --hero-padding: 16px;
+        --corner-button-size: 18px;
+      }
+
+      .hero-top {
+        gap: 8px;
+      }
+
+      .title {
+        font-size: 1.2rem;
+      }
+
+      .badge {
+        font-size: 0.75rem;
+        padding: 4px 10px;
+      }
+
+      .now {
+        grid-template-columns: 80px minmax(0, 1fr);
+        gap: 8px;
+      }
+
+      .cover {
+        grid-column: 1;
+        grid-row: 1;
+        width: 80px;
+        height: 80px;
+        border-radius: 8px;
+      }
+
+      .song-info {
+        grid-column: 2;
+        grid-row: 1;
+      }
+
+      .player {
+        grid-column: 1 / -1;
+        grid-row: 3;
+        margin-top: 0;
+      }
+
+      .song-title {
+        font-size: 0.95rem;
+      }
+
+      .meta {
+        font-size: 0.85rem;
+      }
+
+      .tiny {
+        font-size: 0.7rem;
+      }
+
+      .history-head {
+        padding: 10px 12px;
+        font-size: 0.95rem;
+      }
+
+      .row {
+        grid-template-columns: 40px minmax(0, 1fr);
+        padding: 6px 10px;
+        gap: 8px;
+      }
+
+      .mini {
+        width: 40px;
+        height: 40px;
+        border-radius: 6px;
+      }
+
+      .track {
+        font-size: 0.8rem;
+      }
+
+      .t {
+        font-size: 0.7rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <button id="infoButton" class="info-button" type="button" aria-label="Widget connection info" title="Widget connection info">i</button>
+  <button id="reloadButton" class="info-button reload-button" type="button" aria-label="Reload widget" title="Reload widget" onclick="window.location.reload()">&#x21bb;</button>
+  <div class="grain"></div>
+  <main class="wrap">
+    <section class="hero">
+      <div class="hero-top">
+        <h1 class="title" id="channelTitle">RP: Main Mix</h1>
+        <div class="status" id="statusLine">
+          <button id="playerIdButton" class="player-id-button unset" type="button" title="Click to set ID">ID Not Set</button>
+          <span id="statusText">Starting...</span>
+          <span id="refreshRing" class="refresh-ring" role="progressbar" aria-label="Time until next refresh" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></span>
+        </div>
+      </div>
+
+      <div class="now">
+        <img id="cover" class="cover" alt="Cover art" />
+        <div class="song-info">
+          <div>
+            <h2 class="song-title" id="songTitle">Waiting for data...</h2>
+            <div class="meta" id="songMeta"></div>
+          </div>
+          <div id="ratingIndicator" class="rating-indicator empty" aria-label="Listener rating">--</div>
+        </div>
+
+        <div class="progress-panel">
+          <div class="progress-wrap">
+            <span class="progress-meta progress-elapsed" id="songElapsed" aria-label="Elapsed time">--:--</span>
+            <progress id="songProgress" class="progress-track" value="0" max="1" aria-label="Song progress"></progress>
+            <span class="progress-meta progress-duration" id="songDuration" aria-label="Total duration">--:--</span>
+            <span class="progress-meta progress-remaining" id="songRemaining" aria-label="Time remaining">--:--</span>
+          </div>
+        </div>
+
+        <!-- Audio Player -->
+        <section class="player">
+          <button id="playBtn" class="play-btn" title="Play / Pause">▶</button>
+          <select id="channelSelect" class="channel-select" aria-label="Radio Paradise channel"></select>
+          <div class="volume-wrap">
+            <span id="volIcon" class="volume-icon">🔊</span>
+            <input type="range" id="volSlider" class="volume-slider" min="0" max="1" step="0.01" value="0.30" />
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <section class="history">
+      <div class="history-head" id="historyHead">
+        <span>Recent tracks</span>
+        <span class="toggle-arrow">▼</span>
+      </div>
+      <div class="rows" id="rows"></div>
+    </section>
+  </main>
+
+  <dialog id="playerIdDialog" class="player-id-dialog" aria-labelledby="playerIdDialogTitle">
+    <form method="dialog" id="playerIdForm">
+      <label>
+        <span id="playerIdDialogTitle">Player ID</span>
+        <input id="playerIdInput" name="player_id" autocomplete="off" spellcheck="false" />
+      </label>
+      <div class="dialog-actions">
+        <button id="playerIdCancelButton" type="button" value="cancel">Cancel</button>
+        <button type="submit" value="save">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="infoDialog" class="info-dialog" aria-labelledby="infoDialogTitle">
+    <h2 id="infoDialogTitle">Widget Info</h2>
+    <table class="info-table">
+      <tbody>
+        <tr>
+          <th scope="row">URL</th>
+          <td id="infoUrlValue"></td>
+        </tr>
+        <tr>
+          <th scope="row">Group Name</th>
+          <td id="infoGroupValue"></td>
+        </tr>
+        <tr>
+          <th scope="row">Widget Alias</th>
+          <td id="infoAliasValue"></td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="dialog-actions">
+      <button id="infoCloseButton" type="button">Close</button>
+    </div>
+  </dialog>
+
+  <script type="module">
+    import { initWebWidget } from "/apps/kilroy.utils/lib/kilroy/js/webwidget_sdk.js";
+    import { playerAcceptsTarget } from "./command-routing.js";
+    import { BlockPlayer } from "./block-player.js";
+
+    const RP_API_URL = "https://api.radioparadise.com/api/nowplaying_list_v2022";
+    const CHANNELS = [
+      { chan: 0, title: "The Main Mix" },
+      { chan: 1, title: "Mellow Mix" },
+      { chan: 2, title: "RockIt!" },
+      { chan: 3, title: "The Globe" },
+      { chan: 5, title: "Beyond..." },
+      { chan: 42, title: "Serenity" },
+      { chan: 945, title: "KFAT" }
+    ];
+    const RATING_BREAKPOINTS = [
+      "#8f211c", "#a83e19", "#b75a18", "#c27b16", "#c49b15",
+      "#c5b91b", "#a9c91d", "#79bd20", "#48ad24", "#2b9727",
+      "#217f26"
+    ];
+    const WEBHOOK_ALIAS = "kilroy.ai.webhooks";
+    const WEBHOOK_TRIGGER = "get_url";
+    const RESPONSE_COMMAND = "/ww.rp.results";
+    const SDK_STORAGE_TIMEOUT_MS = 1500;
+    const PLAYER_SETTINGS_KEY = "player_settings";
+
+    const widgetParams = new URLSearchParams(window.location.search);
+    const sdk = initWebWidget({
+      alias: widgetParams.get("alias") || widgetParams.get("webwidget_alias") || "kilroypublic.radio-paradise-now-playing",
+      guid: widgetParams.get("guid") || widgetParams.get("webwidget_guid") || `rp-${Date.now()}`,
+      focusBridgeEnabled: true,
+      targetOrigin: window.location.origin,
+    });
+
+    const coverEl = document.getElementById("cover");
+    const channelTitleEl = document.getElementById("channelTitle");
+    const songTitleEl = document.getElementById("songTitle");
+    const songMetaEl = document.getElementById("songMeta");
+    const ratingIndicatorEl = document.getElementById("ratingIndicator");
+    const songProgressEl = document.getElementById("songProgress");
+    const songElapsedEl = document.getElementById("songElapsed");
+    const songDurationEl = document.getElementById("songDuration");
+    const songRemainingEl = document.getElementById("songRemaining");
+    const statusLineEl = document.getElementById("statusLine");
+    const playerIdButtonEl = document.getElementById("playerIdButton");
+    const playerIdDialogEl = document.getElementById("playerIdDialog");
+    const playerIdFormEl = document.getElementById("playerIdForm");
+    const playerIdInputEl = document.getElementById("playerIdInput");
+    const playerIdCancelButtonEl = document.getElementById("playerIdCancelButton");
+    const infoButtonEl = document.getElementById("infoButton");
+    const infoDialogEl = document.getElementById("infoDialog");
+    const infoCloseButtonEl = document.getElementById("infoCloseButton");
+    const infoUrlValueEl = document.getElementById("infoUrlValue");
+    const infoGroupValueEl = document.getElementById("infoGroupValue");
+    const infoAliasValueEl = document.getElementById("infoAliasValue");
+    const statusTextEl = document.getElementById("statusText");
+    const refreshRingEl = document.getElementById("refreshRing");
+    const rowsEl = document.getElementById("rows");
+    const historyHead = document.getElementById("historyHead");
+    const historySection = document.querySelector(".history");
+    const historyLayoutObserver = new ResizeObserver(updateHistoryMinimum);
+
+    function updateHistoryMinimum() {
+      historySection.style.setProperty("--history-heading-height", historyHead.getBoundingClientRect().height + "px");
+      const firstRow = rowsEl.firstElementChild;
+      if (firstRow && !historySection.classList.contains("collapsed")) {
+        historySection.style.setProperty("--history-row-height", firstRow.getBoundingClientRect().height + "px");
+      }
+    }
+
+    function observeHistoryLayout() {
+      historyLayoutObserver.disconnect();
+      historyLayoutObserver.observe(historyHead);
+      if (rowsEl.firstElementChild) historyLayoutObserver.observe(rowsEl.firstElementChild);
+      updateHistoryMinimum();
+    }
+
+    sdk.onLifecycle((event) => {
+      if (!event || !event.event) return;
+      if (event.event === "WIDGET_CONNECTED") {
+        setStatus("Widget connected", false);
+      }
+      if (event.event === "WIDGET_CLOSING") {
+        setStatus("Widget closing", false);
+      }
+    });
+
+    // Audio player elements
+    const audio = new Audio();
+    audio.volume = 0.30;
+    audio.preload = "none";
+    let isPlaying = false;
+    let playerState = "paused";
+    let progressTimer = null;
+    let currentSong = null;
+
+    const playBtn = document.getElementById("playBtn");
+    const channelSelect = document.getElementById("channelSelect");
+    const volSlider = document.getElementById("volSlider");
+    const volIcon = document.getElementById("volIcon");
+
+    let pollTimer = null;
+    let countdownTimer = null;
+    let refreshDuration = 0;
+    let historyCollapsed = false;
+    let activeChannel = CHANNELS[0];
+    let playerId = "";
+    let lastCoverBaseUrl = "https://img.radioparadise.com/";
+    let restoringPlayerSettings = false;
+    let playerSettingsSaveTimer = null;
+    let playbackSong = null;
+    let channelData = null;
+    let playedSongs = [];
+    let playbackCoverBase = lastCoverBaseUrl;
+    let playbackRequest = 0;
+    let statusRequest = 0;
+
+    const blockPlayer = new BlockPlayer({
+      audio,
+      request: fetchRadioData,
+      sessionId: "rp3_" + Array.from(crypto.getRandomValues(new Uint32Array(4)), part => part.toString(16)).join("-"),
+      bitrate: !audio.canPlayType('audio/mp4; codecs="mp4a.40.2"') && audio.canPlayType("audio/flac") ? 4 : 3,
+      onTrack(song, coverBase) {
+        if (playbackSong && playbackSong.event !== song.event) {
+          playedSongs = [playbackSong, ...playedSongs].slice(0, 20);
+        }
+        playbackSong = song;
+        playbackCoverBase = coverBase;
+        renderPlayer();
+      },
+      onError(error) {
+        isPlaying = false;
+        playerState = "error";
+        playBtn.textContent = "▶";
+        playBtn.classList.remove("playing");
+        setProgressTimer(false);
+        setStatus(error.message, true);
+      }
+    });
+
+    function getQuery(name) {
+      const url = new URL(window.location.href);
+      return url.searchParams.get(name) || "";
+    }
+
+    function setInfoCell(cellEl, value) {
+      const text = value || "(not provided)";
+      cellEl.textContent = text;
+      cellEl.title = text;
+    }
+
+    function populateInfoDialog() {
+      setInfoCell(infoUrlValueEl, window.location.href);
+      const groupName = getQuery("group_name") || getQuery("webwidget_group_name") || getQuery("group");
+      setInfoCell(infoGroupValueEl, groupName);
+      setInfoCell(infoAliasValueEl, sdk.alias);
+    }
+
+    function openInfoDialog() {
+      populateInfoDialog();
+      if (typeof infoDialogEl.showModal === "function") {
+        infoDialogEl.showModal();
+      } else {
+        window.alert("URL: " + window.location.href + "\nGroup Name: " + (infoGroupValueEl.textContent) + "\nWidget Alias: " + sdk.alias);
+      }
+    }
+
+    function logPlayerIdDiagnostic(message, details) {
+      console.log("[rp-widget] player_id " + message, details || {});
+    }
+
+    function withTimeout(promise, fallback, timeoutMs = SDK_STORAGE_TIMEOUT_MS) {
+      let timer = null;
+      const timeout = new Promise((resolve) => {
+        timer = setTimeout(() => resolve(fallback), timeoutMs);
+      });
+      return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+    }
+
+    async function resolvePlayerId() {
+      const requestedId = getQuery("id").trim();
+      logPlayerIdDiagnostic("resolve start", { requestedId, currentPlayerId: playerId, alias: sdk.alias, guid: sdk.guid });
+      if (requestedId) {
+        playerId = requestedId;
+        logPlayerIdDiagnostic("using URL id and persisting", { playerId });
+        void withTimeout(
+          sdk.setKV("player_id", playerId)
+            .then((value) => logPlayerIdDiagnostic("setKV success from URL id", { key: "player_id", value }))
+            .catch((err) => logPlayerIdDiagnostic("setKV failed from URL id", { key: "player_id", error: err && err.message ? err.message : String(err) })),
+          null
+        );
+      } else {
+        logPlayerIdDiagnostic("no URL id; reading SDK KV", { key: "player_id" });
+        playerId = await sdk.getKV("player_id", "")
+          .then((value) => {
+            logPlayerIdDiagnostic("getKV success", { key: "player_id", value });
+            return value;
+          })
+          .catch((err) => {
+            logPlayerIdDiagnostic("getKV failed", { key: "player_id", error: err && err.message ? err.message : String(err) });
+            return "";
+          });
+      }
+      logPlayerIdDiagnostic("resolve complete", { playerId });
+      renderPlayerId();
+    }
+
+    function renderPlayerId() {
+      playerIdButtonEl.textContent = playerId ? "[" + playerId + "]" : "ID Not Set";
+      playerIdButtonEl.classList.toggle("unset", !playerId);
+      playerIdButtonEl.setAttribute("aria-label", playerId ? "Edit player ID " + playerId : "Set player ID");
+      playerIdButtonEl.title = playerId ? "Click to edit ID" : "Click to set ID";
+      logPlayerIdDiagnostic("rendered", { playerId, buttonText: playerIdButtonEl.textContent });
+    }
+
+    async function savePlayerId(nextId) {
+      playerId = nextId.trim();
+      logPlayerIdDiagnostic("save requested", { playerId });
+      renderPlayerId();
+      const saved = await withTimeout(
+        sdk.setKV("player_id", playerId)
+          .then((value) => {
+            logPlayerIdDiagnostic("setKV success from dialog", { key: "player_id", value });
+            return true;
+          })
+          .catch((err) => {
+            logPlayerIdDiagnostic("setKV failed from dialog", { key: "player_id", error: err && err.message ? err.message : String(err) });
+            return false;
+          }),
+        false
+      );
+      logPlayerIdDiagnostic("save complete", { playerId, saved });
+      if (!saved) setStatus("Player ID save failed", true);
+    }
+
+    function openPlayerIdDialog() {
+      playerIdInputEl.value = playerId;
+      if (typeof playerIdDialogEl.showModal === "function") {
+        playerIdDialogEl.showModal();
+      } else {
+        const nextId = window.prompt("Player ID", playerId);
+        if (nextId !== null) void savePlayerId(nextId);
+        return;
+      }
+      playerIdInputEl.focus();
+      playerIdInputEl.select();
+    }
+
+    function getChannelApiUrl(channel) {
+      const url = new URL(RP_API_URL);
+      url.searchParams.set("chan", String(channel.chan));
+      url.searchParams.set("source", channel.title);
+      url.searchParams.set("player_id", "");
+      url.searchParams.set("sync_id", "chan_" + channel.chan);
+      url.searchParams.set("type", "channel");
+      url.searchParams.set("mode", "wip-channel");
+      url.searchParams.set("list_num", "20");
+      return url.toString();
+    }
+
+    function getStreamUrl(channel) {
+      return blockPlayer.channel === channel.chan ? blockPlayer.block?.url || "" : "";
+    }
+
+    function initializeChannelSelector() {
+      const requestedChannel = Number(getQuery("chan"));
+      activeChannel = CHANNELS.find((channel) => channel.chan === requestedChannel) || CHANNELS[0];
+
+      channelSelect.innerHTML = "";
+      CHANNELS.forEach((channel) => {
+        const option = document.createElement("option");
+        option.value = String(channel.chan);
+        option.textContent = channel.title;
+        option.selected = channel.chan === activeChannel.chan;
+        channelSelect.appendChild(option);
+      });
+    }
+
+    function setStatus(text, isError) {
+      statusTextEl.textContent = text;
+      statusLineEl.classList.toggle("error", Boolean(isError));
+    }
+
+    function toTime(ms) {
+      if (!ms) return "--:--";
+      const d = new Date(Number(ms));
+      return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    }
+
+    function formatDuration(seconds) {
+      const totalSeconds = Math.max(0, Math.floor(Number(seconds) || 0));
+      const minutes = Math.floor(totalSeconds / 60);
+      return minutes + ":" + String(totalSeconds % 60).padStart(2, "0");
+    }
+
+    function updateRatingIndicator(rating) {
+      const numericRating = Number(rating);
+      if (!Number.isFinite(numericRating)) {
+        ratingIndicatorEl.textContent = "--";
+        ratingIndicatorEl.classList.add("empty");
+        ratingIndicatorEl.style.background = "#53656c";
+        ratingIndicatorEl.style.color = "rgba(233, 244, 248, 0.42)";
+        ratingIndicatorEl.setAttribute("aria-label", "Listener rating unavailable");
+        return;
+      }
+
+      const normalizedRating = Math.max(0, Math.min(10, numericRating));
+      const lowerIndex = Math.min(9, Math.floor(normalizedRating));
+      const upperIndex = Math.min(10, lowerIndex + 1);
+      const blend = normalizedRating - lowerIndex;
+      const color = interpolateColor(RATING_BREAKPOINTS[lowerIndex], RATING_BREAKPOINTS[upperIndex], blend);
+      ratingIndicatorEl.textContent = normalizedRating.toFixed(1);
+      ratingIndicatorEl.classList.remove("empty");
+      ratingIndicatorEl.style.background = color;
+      ratingIndicatorEl.style.color = "rgba(233, 244, 248, 0.58)";
+      ratingIndicatorEl.setAttribute("aria-label", "Listener rating " + normalizedRating.toFixed(1) + " out of 10");
+    }
+
+    function interpolateColor(startHex, endHex, amount) {
+      const start = hexToRgb(startHex);
+      const end = hexToRgb(endHex);
+      const channel = (name) => Math.round(start[name] + (end[name] - start[name]) * amount);
+      return "rgb(" + channel("r") + ", " + channel("g") + ", " + channel("b") + ")";
+    }
+
+    function hexToRgb(hex) {
+      return {
+        r: parseInt(hex.slice(1, 3), 16),
+        g: parseInt(hex.slice(3, 5), 16),
+        b: parseInt(hex.slice(5, 7), 16)
+      };
+    }
+
+    function updateSongProgress() {
+      if (!currentSong) return;
+
+      const durationSeconds = Math.max(1, Number(currentSong.duration || 0) / 1000);
+      const elapsedSeconds = Math.max(0, Math.min(durationSeconds, getSongElapsed()));
+
+      songProgressEl.max = durationSeconds;
+      songProgressEl.value = elapsedSeconds;
+      songElapsedEl.textContent = formatDuration(elapsedSeconds);
+      songDurationEl.textContent = formatDuration(durationSeconds);
+      songRemainingEl.textContent = "-" + formatDuration(durationSeconds - elapsedSeconds);
+    }
+
+    function getSongElapsed() {
+      if (playbackSong && blockPlayer.active) return blockPlayer.position();
+      const startedAt = Number(currentSong?.play_time || 0);
+      return startedAt ? Math.max(0, (Date.now() - startedAt) / 1000) : 0;
+    }
+
+    function setProgressTimer(active) {
+      clearInterval(progressTimer);
+      progressTimer = null;
+      if (!active || !currentSong) return;
+
+      updateSongProgress();
+      progressTimer = setInterval(updateSongProgress, 1000);
+    }
+
+    function parseApiResponse(payload) {
+      const textCandidate =
+        payload?.args?.results?.args?.[0]?.text ||
+        payload?.output?.args?.[0]?.text ||
+        payload?.results?.args?.[0]?.text ||
+        payload?.args?.[0]?.text ||
+        payload?.text ||
+        payload;
+
+      if (typeof textCandidate === "string") {
+        return JSON.parse(textCandidate);
+      }
+      if (typeof textCandidate === "object" && textCandidate !== null) {
+        return textCandidate;
+      }
+      throw new Error("Webhook returned an unexpected response shape.");
+    }
+
+    function renderPlayer() {
+      if (!playbackSong || !blockPlayer.active) {
+        if (channelData) render(channelData);
+        return;
+      }
+      const seen = new Set([String(playbackSong.event || playbackSong.song_id)]);
+      const history = [...playedSongs, ...(channelData?.song || [])]
+        .filter(song => Number(song.play_time) < Number(playbackSong.play_time))
+        .sort((left, right) => Number(right.play_time) - Number(left.play_time))
+        .filter(song => {
+          const key = String(song.event || song.song_id);
+          if (seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        }).slice(0, 19);
+      render({ song: [playbackSong, ...history], cover_base_url: playbackCoverBase, channel: playbackSong.channel });
+    }
+
+    function render(data) {
+      const songs = Array.isArray(data.song) ? data.song : [];
+      const current = songs[0];
+      const coverBase = data.cover_base_url || "https://img.radioparadise.com/";
+      lastCoverBaseUrl = coverBase;
+
+      if (!current) {
+        songTitleEl.textContent = "No track data available";
+        songMetaEl.textContent = "";
+        updateRatingIndicator(null);
+        currentSong = null;
+        setProgressTimer(false);
+        songProgressEl.max = 1;
+        songProgressEl.value = 0;
+        songElapsedEl.textContent = "--:--";
+        songDurationEl.textContent = "--:--";
+        songRemainingEl.textContent = "--:--";
+        rowsEl.innerHTML = "";
+        return;
+      }
+
+      currentSong = current;
+      setProgressTimer(true);
+      updateSongProgress();
+      channelTitleEl.textContent = "RP: " + (data.channel?.title || current.channel?.title || "Main Mix");
+      updateRatingIndicator(current.listener_rating);
+
+      // Build clickable link for current song
+      const currentLink = buildSongLink(current);
+      songTitleEl.innerHTML = "";
+      if (currentLink) {
+        const link = document.createElement("a");
+        link.href = currentLink;
+        link.target = "_blank";
+        link.className = "song-link";
+        link.textContent = current.title || "Untitled";
+        songTitleEl.appendChild(link);
+      } else {
+        songTitleEl.textContent = current.title || "Untitled";
+      }
+
+      songMetaEl.textContent = (current.artist || "Unknown artist") + " | " + (current.album || "Unknown album") + " | " + (current.year || "Unknown year");
+
+      const coverPath = current.cover_med || current.cover_small || current.cover || "";
+      coverEl.src = coverPath ? (coverBase + coverPath) : "";
+      coverEl.style.visibility = coverPath ? "visible" : "hidden";
+
+      rowsEl.innerHTML = "";
+      // Skip the first song — it's already shown in the Now Playing section
+      songs.slice(1).forEach((song, index) => {
+        const row = document.createElement("div");
+        row.className = "row";
+        row.style.animationDelay = (index * 18) + "ms";
+
+        const t = document.createElement("div");
+        t.className = "t";
+        t.textContent = toTime(song.play_time);
+
+        const img = document.createElement("img");
+        img.className = "mini";
+        const rowCoverPath = song.cover_small || song.cover || "";
+        img.src = rowCoverPath ? (coverBase + rowCoverPath) : "";
+        img.alt = "cover";
+
+        const track = document.createElement("div");
+        track.className = "track";
+        const trackTitle = song.title || "Untitled";
+        const trackArtist = song.artist || "Unknown artist";
+        const trackAlbum = song.album || "Unknown album";
+
+        const songLink = buildSongLink(song);
+        if (songLink) {
+          const link = document.createElement("a");
+          link.href = songLink;
+          link.target = "_blank";
+          link.className = "song-link";
+          link.innerHTML = "<b>" + escapeHtml(trackTitle) + "</b>";
+          track.appendChild(link);
+          track.innerHTML += "<br><span>" + escapeHtml(trackArtist) + " | " + escapeHtml(trackAlbum) + "</span>";
+        } else {
+          track.innerHTML = "<b>" + escapeHtml(trackTitle) + "</b><br><span>" + escapeHtml(trackArtist) + " | " + escapeHtml(trackAlbum) + "</span>";
+        }
+
+        track.appendChild(t);
+        row.appendChild(img);
+        row.appendChild(track);
+        rowsEl.appendChild(row);
+      });
+      observeHistoryLayout();
+    }
+
+    function buildSongLink(song) {
+      if (!song || !song.song_id) return null;
+      const artist = (song.artist || "").replace(/\s+/g, "_");
+      const title = (song.title || "").replace(/\s+/g, "_");
+      if (!artist || !title) return null;
+      return "https://radioparadise.com/music/song/" + song.song_id + "/" + artist + "-" + title;
+    }
+
+    function escapeHtml(s) {
+      return String(s)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/\"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+    function setCountdown(seconds) {
+      clearInterval(countdownTimer);
+      refreshDuration = Math.max(1, Math.floor(seconds));
+      let elapsed = 0;
+      refreshRingEl.style.setProperty("--refresh-progress", "0%");
+      refreshRingEl.setAttribute("aria-valuenow", "0");
+      countdownTimer = setInterval(() => {
+        elapsed = Math.min(refreshDuration, elapsed + 1);
+        const percent = Math.round((elapsed / refreshDuration) * 100);
+        refreshRingEl.style.setProperty("--refresh-progress", percent + "%");
+        refreshRingEl.setAttribute("aria-valuenow", String(percent));
+        if (elapsed >= refreshDuration) {
+          clearInterval(countdownTimer);
+          refreshRingEl.style.setProperty("--refresh-progress", "0%");
+          refreshRingEl.setAttribute("aria-valuenow", "0");
+        }
+      }, 1000);
+    }
+
+    async function switchChannel(channelNumber) {
+      const nextChannel = CHANNELS.find((channel) => channel.chan === Number(channelNumber));
+      if (!nextChannel) return false;
+      if (nextChannel.chan === activeChannel.chan) {
+        channelSelect.value = String(activeChannel.chan);
+        persistPlayerSettings("channel");
+        return true;
+      }
+
+      const wasPlaying = isPlaying || playerState === "starting";
+      stopPlayback(false);
+      statusRequest += 1;
+      activeChannel = nextChannel;
+      channelSelect.value = String(activeChannel.chan);
+      persistPlayerSettings("channel");
+      playbackSong = null;
+      channelData = null;
+      playedSongs = [];
+      currentSong = null;
+      clearInterval(progressTimer);
+      progressTimer = null;
+      songProgressEl.max = 1;
+      songProgressEl.value = 0;
+      songElapsedEl.textContent = "--:--";
+      songDurationEl.textContent = "--:--";
+      songRemainingEl.textContent = "--:--";
+      setStatus("Switching to " + activeChannel.title + "...", false);
+
+      if (wasPlaying) {
+        await startPlayback();
+      }
+
+      await fetchNowPlaying();
+      return true;
+    }
+
+    function getNowPlayingData() {
+      const base = {
+        id: playerId,
+        channel: activeChannel.title,
+        channel_number: activeChannel.chan,
+        stream_url: getStreamUrl(activeChannel),
+        is_playing: isPlaying,
+        player_state: playerState,
+        volume_percent: Math.round(audio.volume * 100)
+      };
+
+      if (!currentSong) return base;
+
+      const coverPath = currentSong.cover_med || currentSong.cover_small || currentSong.cover || "";
+      return {
+        ...base,
+        title: currentSong.title,
+        artist: currentSong.artist,
+        album: currentSong.album,
+        year: currentSong.year,
+        song_id: currentSong.song_id,
+        listener_rating: currentSong.listener_rating,
+        cover_url: coverPath ? lastCoverBaseUrl + coverPath : "",
+        progress: {
+          elapsed: getSongElapsed(),
+          duration: (currentSong.duration || 0) / 1000
+        }
+      };
+    }
+
+    function sendResult(status, msg, isLocal) {
+      const payload = JSON.stringify({ id: playerId, status, msg });
+      const response = isLocal ? RESPONSE_COMMAND + " " + payload : "/wa " + RESPONSE_COMMAND + " " + payload;
+      return sdk.sendMessage(response, {
+        username: "radio-paradise-widget",
+        type: "text/plain"
+      }).catch(() => {});
+    }
+
+    function getPlayerSettings() {
+      return {
+        channel_number: activeChannel.chan,
+        volume_percent: Math.round(audio.volume * 100),
+        player_state: isPlaying ? "playing" : "paused"
+      };
+    }
+
+    function persistPlayerSettings(reason) {
+      if (restoringPlayerSettings) return;
+      clearTimeout(playerSettingsSaveTimer);
+      const delayMs = reason === "volume" ? 300 : 0;
+      playerSettingsSaveTimer = setTimeout(() => {
+        const settings = getPlayerSettings();
+        console.log("[rp-widget] player_settings save", { reason, settings });
+        void withTimeout(
+          sdk.setKV(PLAYER_SETTINGS_KEY, settings)
+            .then((value) => console.log("[rp-widget] player_settings setKV success", { key: PLAYER_SETTINGS_KEY, value }))
+            .catch((err) => console.log("[rp-widget] player_settings setKV failed", { key: PLAYER_SETTINGS_KEY, error: err && err.message ? err.message : String(err) })),
+          null
+        );
+      }, delayMs);
+    }
+
+    function parsePlayerSettings(value) {
+      if (!value) return null;
+      if (typeof value === "object") return value;
+      if (typeof value !== "string") return null;
+      try {
+        const parsed = JSON.parse(value);
+        return parsed && typeof parsed === "object" ? parsed : null;
+      } catch (_err) {
+        return null;
+      }
+    }
+
+    async function restorePlayerSettings() {
+      console.log("[rp-widget] player_settings restore start", { key: PLAYER_SETTINGS_KEY });
+      const storedSettings = await sdk.getKV(PLAYER_SETTINGS_KEY, null)
+        .then((value) => {
+          console.log("[rp-widget] player_settings getKV success", { key: PLAYER_SETTINGS_KEY, value });
+          return value;
+        })
+        .catch((err) => {
+          console.log("[rp-widget] player_settings getKV failed", { key: PLAYER_SETTINGS_KEY, error: err && err.message ? err.message : String(err) });
+          return null;
+        });
+      const settings = parsePlayerSettings(storedSettings);
+      if (!settings || typeof settings !== "object") return;
+
+      restoringPlayerSettings = true;
+      const restoredChannel = CHANNELS.find((channel) => channel.chan === Number(settings.channel_number));
+      if (restoredChannel) {
+        activeChannel = restoredChannel;
+        channelSelect.value = String(activeChannel.chan);
+      }
+      if (Object.prototype.hasOwnProperty.call(settings, "volume_percent")) {
+        setVolumePercent(settings.volume_percent);
+      }
+      restoringPlayerSettings = false;
+      console.log("[rp-widget] player_settings restore applied", { settings: getPlayerSettings(), shouldResume: settings.player_state === "playing" });
+
+      if (settings.player_state === "playing") {
+        void startPlayback();
+      }
+      await fetchNowPlaying();
+    }
+
+    async function startPlayback() {
+      const request = ++playbackRequest;
+      isPlaying = false;
+      playerState = "starting";
+      try {
+        if (!await blockPlayer.start(activeChannel.chan) || request !== playbackRequest) return false;
+        isPlaying = true;
+        playerState = "playing";
+        setProgressTimer(true);
+        playBtn.textContent = "";
+        playBtn.classList.add("playing");
+        persistPlayerSettings("play");
+        return true;
+      } catch (err) {
+        if (request !== playbackRequest) return false;
+        isPlaying = false;
+        playerState = "error";
+        setProgressTimer(false);
+        playBtn.textContent = "▶";
+        playBtn.classList.remove("playing");
+        setStatus("Playback could not start: " + err.message, true);
+        return false;
+      }
+    }
+
+    function stopPlayback(refreshLive = true) {
+      playbackRequest += 1;
+      blockPlayer.stop();
+      isPlaying = false;
+      playerState = "paused";
+      playbackSong = null;
+      if (refreshLive) {
+        renderPlayer();
+        setProgressTimer(true);
+        void fetchNowPlaying();
+      } else {
+        setProgressTimer(false);
+      }
+      playBtn.textContent = "▶";
+      playBtn.classList.remove("playing");
+      persistPlayerSettings("pause");
+    }
+
+    function setVolumePercent(percent) {
+      const nextPercent = Number(percent);
+      if (!Number.isFinite(nextPercent) || nextPercent < 0 || nextPercent > 100) return false;
+      audio.volume = nextPercent / 100;
+      volSlider.value = String(audio.volume);
+      updateVolIcon();
+      persistPlayerSettings("volume");
+      return true;
+    }
+
+    function getHelpMarkdown() {
+      return [
+        "# Radio Paradise WebWidget Commands",
+        "",
+        "Control commands include a target player ID:",
+        "- `/ww.rp.play <id> [local]` - Start playback",
+        "- `/ww.rp.pause <id> [local]` - Pause playback",
+        "- `/ww.rp.channel <id> <chan> [local]` - Switch channel (`0`, `1`, `2`, `3`, or `5`)",
+        "- `/ww.rp.volume <id> <percent> [local]` - Set volume from `0` to `100`",
+        "- `/ww.rp.status <id> [local]` - Return player, channel, volume, and now-playing status",
+        "- `/ww.rp.help [id] [local]` - Show this help",
+        "",
+        "Responses are sent as `/ww.rp.results { id, status, msg }`; `local` omits the `/wa` prefix.",
+        "A player with an unset ID or ID `*` accepts commands for any target. Other players accept only their configured ID.",
+        "Set or edit this widget's ID by clicking `ID Not Set` or the `[id]` label in the heading."
+      ].join("\n");
+    }
+
+    function handleSlashCommand(event) {
+      if (!event.message) return;
+      const parts = event.message.trim().split(/\s+/);
+      const command = parts[0];
+      const targetId = parts[1] || "";
+
+      if (!command.startsWith("/ww.rp.")) return;
+      if (command === "/ww.rp.help") {
+        const explicitTargetId = targetId && targetId.toLowerCase() !== "local" ? targetId : "";
+        const isLocal = parts.some((part, index) => index > 0 && part.toLowerCase() === "local");
+        if (explicitTargetId && !playerAcceptsTarget(playerId, explicitTargetId)) return;
+        sendResult("OK", getHelpMarkdown(), isLocal);
+        return;
+      }
+      if (!playerAcceptsTarget(playerId, targetId)) return;
+
+      if (command === "/ww.rp.play") {
+        const isLocal = (parts[2] || "").toLowerCase() === "local";
+        startPlayback().then((ok) => {
+          sendResult(ok ? "OK" : "ERR", ok ? "Playback started" : "Playback could not start", isLocal);
+        });
+      } else if (command === "/ww.rp.pause") {
+        const isLocal = (parts[2] || "").toLowerCase() === "local";
+        stopPlayback();
+        sendResult("OK", "Playback paused", isLocal);
+      } else if (command === "/ww.rp.channel") {
+        const channelArg = parts[2];
+        const isLocal = (parts[3] || "").toLowerCase() === "local";
+        switchChannel(Number(channelArg)).then((ok) => {
+          const nextChannel = CHANNELS.find((channel) => channel.chan === Number(channelArg));
+          sendResult(ok ? "OK" : "ERR", ok ? "Switched to " + nextChannel.title : "Unknown channel: " + channelArg, isLocal);
+        });
+      } else if (command === "/ww.rp.volume") {
+        const volumeArg = parts[2];
+        const isLocal = (parts[3] || "").toLowerCase() === "local";
+        const ok = setVolumePercent(volumeArg);
+        sendResult(ok ? "OK" : "ERR", ok ? "Volume set to " + Math.round(audio.volume * 100) + "%" : "Volume must be 0-100", isLocal);
+      } else if (command === "/ww.rp.status") {
+        const isLocal = (parts[2] || "").toLowerCase() === "local";
+        sendResult("OK", JSON.stringify(getNowPlayingData()), isLocal);
+      }
+    }
+
+    async function fetchRadioData(url) {
+      const token = getQuery("token") || "placeholder";
+      const base = (getQuery("base") || window.location.origin).replace(/\/$/, "");
+
+      const endpoint =
+        base +
+        "/api/v1/pd/webhook/" +
+        encodeURIComponent(token) +
+        "/" +
+        encodeURIComponent(WEBHOOK_ALIAS) +
+        "/" +
+        encodeURIComponent(WEBHOOK_TRIGGER);
+
+      const body = {
+        from: "rp-now-playing-widget",
+        type: "text/plain",
+        text: "fetch " + url,
+        sync: true,
+        tfrom: "rp-now-playing-widget",
+        tusername: "widget",
+        tagentname: "rp-now-playing-widget",
+        args: [{ text: url }],
+        targs: JSON.stringify({
+          url,
+          content_type: "application/json"
+        })
+      };
+
+      const response = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
+      if (!response.ok) {
+        throw new Error("Webhook HTTP " + response.status);
+      }
+
+      return parseApiResponse(await response.json());
+    }
+
+    async function fetchNowPlaying() {
+      const request = ++statusRequest;
+      const channel = activeChannel;
+      clearTimeout(pollTimer);
+      try {
+        setStatus("Updating recent tracks...", false);
+        const data = await fetchRadioData(getChannelApiUrl(channel));
+        if (request !== statusRequest || channel !== activeChannel) return;
+        channelData = data;
+        renderPlayer();
+
+        const refreshSeconds = Math.max(5, Math.min(180, Number(data.refresh || 20)));
+        setCountdown(refreshSeconds);
+        clearTimeout(pollTimer);
+        pollTimer = setTimeout(fetchNowPlaying, refreshSeconds * 1000);
+
+        setStatus("Updated " + new Date().toLocaleTimeString(), false);
+      } catch (err) {
+        if (request !== statusRequest || channel !== activeChannel) return;
+        clearTimeout(pollTimer);
+        setCountdown(15);
+        pollTimer = setTimeout(fetchNowPlaying, 15000);
+        setStatus("Update failed: " + (err && err.message ? err.message : String(err)), true);
+      }
+    }
+
+    function hydrateDefaults() {
+      // Token and base URL are passed via query params (?token=... &base=...)
+      // No UI inputs to populate
+    }
+
+    // Audio player controls
+    function updateVolIcon() {
+      const v = audio.volume;
+      if (v === 0) volIcon.textContent = "🔇";
+      else if (v < 0.4) volIcon.textContent = "🔈";
+      else if (v < 0.7) volIcon.textContent = "🔉";
+      else volIcon.textContent = "🔊";
+    }
+
+    playBtn.addEventListener("click", () => {
+      if (isPlaying || playerState === "starting") {
+        stopPlayback();
+      } else {
+        startPlayback();
+      }
+    });
+
+    playerIdButtonEl.addEventListener("click", openPlayerIdDialog);
+    playerIdCancelButtonEl.addEventListener("click", () => playerIdDialogEl.close());
+    infoButtonEl.addEventListener("click", openInfoDialog);
+    infoCloseButtonEl.addEventListener("click", () => infoDialogEl.close());
+
+    playerIdFormEl.addEventListener("submit", (event) => {
+      event.preventDefault();
+      savePlayerId(playerIdInputEl.value).then(() => playerIdDialogEl.close());
+    });
+
+    volSlider.addEventListener("input", () => {
+      setVolumePercent(Number(volSlider.value) * 100);
+    });
+
+    volSlider.closest(".volume-wrap").addEventListener("wheel", (event) => {
+      if (event.ctrlKey || event.deltaY === 0) return;
+      event.preventDefault();
+      const percent = Math.round(audio.volume * 100) - Math.sign(event.deltaY) * 5;
+      setVolumePercent(Math.max(0, Math.min(100, percent)));
+    }, { passive: false });
+
+    channelSelect.addEventListener("change", () => {
+      switchChannel(channelSelect.value);
+    });
+
+
+
+    historyHead.addEventListener("click", () => {
+      historyCollapsed = !historyCollapsed;
+      historySection.classList.toggle("collapsed", historyCollapsed);
+      updateHistoryMinimum();
+    });
+
+    observeHistoryLayout();
+    initializeChannelSelector();
+    hydrateDefaults();
+    sdk.onMessage(handleSlashCommand);
+    renderPlayerId();
+    let widgetStarted = false;
+    async function startWidget() {
+      if (widgetStarted) return;
+      widgetStarted = true;
+      logPlayerIdDiagnostic("startup", { alias: sdk.alias, guid: sdk.guid });
+      void sdk.setMessageFilters(["/ww.rp"]).catch(() => {});
+      void resolvePlayerId();
+      void restorePlayerSettings();
+      fetchNowPlaying();
+    }
+
+    sdk.ready.then(startWidget).catch((err) => {
+      setStatus("Widget init failed: " + (err && err.message ? err.message : String(err)), true);
+      startWidget();
+    });
+    setTimeout(startWidget, SDK_STORAGE_TIMEOUT_MS);
+  </script>
+</body>
+</html>
