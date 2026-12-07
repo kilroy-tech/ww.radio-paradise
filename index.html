@@ -465,6 +465,12 @@
       display: none;
     }
 
+    .history[hidden],
+    .progress-panel[hidden],
+    .rating-indicator[hidden] {
+      display: none;
+    }
+
     .history-head {
       display: flex;
       flex: 0 0 auto;
@@ -979,6 +985,14 @@
     <table class="info-table">
       <tbody>
         <tr>
+          <th scope="row">Version</th>
+          <td id="infoVersionValue"></td>
+        </tr>
+        <tr>
+          <th scope="row">Build</th>
+          <td id="infoBuildValue"></td>
+        </tr>
+        <tr>
           <th scope="row">URL</th>
           <td id="infoUrlValue"></td>
         </tr>
@@ -1000,18 +1014,13 @@
   <script type="module">
     import { initWebWidget } from "/apps/kilroy.utils/lib/kilroy/js/webwidget_sdk.js";
     import { playerAcceptsTarget } from "./command-routing.js";
-    import { BlockPlayer } from "./block-player.js";
+    import { BlockPlayer, resolveCoverUrl } from "./block-player.js";
+    import { FALLBACK_CHANNELS, normalizeChannels } from "./channels.js";
 
     const RP_API_URL = "https://api.radioparadise.com/api/nowplaying_list_v2022";
-    const CHANNELS = [
-      { chan: 0, title: "The Main Mix" },
-      { chan: 1, title: "Mellow Mix" },
-      { chan: 2, title: "RockIt!" },
-      { chan: 3, title: "The Globe" },
-      { chan: 5, title: "Beyond..." },
-      { chan: 42, title: "Serenity" },
-      { chan: 945, title: "KFAT" }
-    ];
+    const WIDGET_VERSION = "1.1";
+    const WIDGET_BUILD = "2026-11-28 19:35 UTC";
+    let CHANNELS = FALLBACK_CHANNELS.map(channel => ({ ...channel }));
     const RATING_BREAKPOINTS = [
       "#8f211c", "#a83e19", "#b75a18", "#c27b16", "#c49b15",
       "#c5b91b", "#a9c91d", "#79bd20", "#48ad24", "#2b9727",
@@ -1049,6 +1058,8 @@
     const infoButtonEl = document.getElementById("infoButton");
     const infoDialogEl = document.getElementById("infoDialog");
     const infoCloseButtonEl = document.getElementById("infoCloseButton");
+    const infoVersionValueEl = document.getElementById("infoVersionValue");
+    const infoBuildValueEl = document.getElementById("infoBuildValue");
     const infoUrlValueEl = document.getElementById("infoUrlValue");
     const infoGroupValueEl = document.getElementById("infoGroupValue");
     const infoAliasValueEl = document.getElementById("infoAliasValue");
@@ -1105,6 +1116,7 @@
     let activeChannel = CHANNELS[0];
     let playerId = "";
     let lastCoverBaseUrl = "https://img.radioparadise.com/";
+    let currentCoverUrl = "";
     let restoringPlayerSettings = false;
     let playerSettingsSaveTimer = null;
     let playbackSong = null;
@@ -1113,6 +1125,7 @@
     let playbackCoverBase = lastCoverBaseUrl;
     let playbackRequest = 0;
     let statusRequest = 0;
+    let channelSelectionChanged = false;
 
     const blockPlayer = new BlockPlayer({
       audio,
@@ -1120,11 +1133,13 @@
       sessionId: "rp3_" + Array.from(crypto.getRandomValues(new Uint32Array(4)), part => part.toString(16)).join("-"),
       bitrate: !audio.canPlayType('audio/mp4; codecs="mp4a.40.2"') && audio.canPlayType("audio/flac") ? 4 : 3,
       onTrack(song, coverBase) {
+        if (activeChannel.type === "stream") return;
         if (playbackSong && playbackSong.event !== song.event) {
           playedSongs = [playbackSong, ...playedSongs].slice(0, 20);
         }
         playbackSong = song;
         playbackCoverBase = coverBase;
+        updateChannelPresentation();
         renderPlayer();
       },
       onError(error) {
@@ -1149,6 +1164,8 @@
     }
 
     function populateInfoDialog() {
+      setInfoCell(infoVersionValueEl, WIDGET_VERSION);
+      setInfoCell(infoBuildValueEl, WIDGET_BUILD);
       setInfoCell(infoUrlValueEl, window.location.href);
       const groupName = getQuery("group_name") || getQuery("webwidget_group_name") || getQuery("group");
       setInfoCell(infoGroupValueEl, groupName);
@@ -1160,7 +1177,7 @@
       if (typeof infoDialogEl.showModal === "function") {
         infoDialogEl.showModal();
       } else {
-        window.alert("URL: " + window.location.href + "\nGroup Name: " + (infoGroupValueEl.textContent) + "\nWidget Alias: " + sdk.alias);
+        window.alert("Version: " + WIDGET_VERSION + "\nBuild: " + WIDGET_BUILD + "\nURL: " + window.location.href + "\nGroup Name: " + (infoGroupValueEl.textContent) + "\nWidget Alias: " + sdk.alias);
       }
     }
 
@@ -1264,7 +1281,11 @@
     function initializeChannelSelector() {
       const requestedChannel = Number(getQuery("chan"));
       activeChannel = CHANNELS.find((channel) => channel.chan === requestedChannel) || CHANNELS[0];
+      updateChannelPresentation();
+      renderChannelOptions();
+    }
 
+    function renderChannelOptions() {
       channelSelect.innerHTML = "";
       CHANNELS.forEach((channel) => {
         const option = document.createElement("option");
@@ -1273,6 +1294,34 @@
         option.selected = channel.chan === activeChannel.chan;
         channelSelect.appendChild(option);
       });
+    }
+
+    function updateChannelPresentation() {
+      const isStream = activeChannel.type === "stream";
+      const isEpisode = activeChannel.mode === "episodic_radio";
+      document.querySelector(".progress-panel").hidden = isStream || (isEpisode && !playbackSong);
+      ratingIndicatorEl.hidden = isStream || isEpisode;
+      historySection.hidden = isStream || isEpisode;
+      channelTitleEl.textContent = "RP: " + activeChannel.title;
+    }
+
+    async function loadChannels() {
+      try {
+        const catalog = await withTimeout(fetchRadioData("https://api.radioparadise.com/api/list_chan?source=24"), null, 3000);
+        if (!catalog) throw new Error("Channel catalog request timed out");
+        const channels = normalizeChannels(catalog);
+        const current = channels.find(channel => channel.chan === activeChannel.chan);
+        if (current) Object.assign(activeChannel, current);
+        CHANNELS = channels.map(channel => channel.chan === activeChannel.chan ? activeChannel : channel);
+        if (!current) CHANNELS.push(activeChannel);
+        if (!channelSelectionChanged && getQuery("chan")) {
+          activeChannel = CHANNELS.find(channel => channel.chan === Number(getQuery("chan"))) || activeChannel;
+        }
+        renderChannelOptions();
+        updateChannelPresentation();
+      } catch (error) {
+        console.warn("[rp-widget] using fallback channel catalog", error);
+      }
     }
 
     function setStatus(text, isError) {
@@ -1377,7 +1426,7 @@
     }
 
     function renderPlayer() {
-      if (!playbackSong || !blockPlayer.active) {
+      if (activeChannel.type === "stream" || !playbackSong || !blockPlayer.active) {
         if (channelData) render(channelData);
         return;
       }
@@ -1435,11 +1484,14 @@
         songTitleEl.textContent = current.title || "Untitled";
       }
 
-      songMetaEl.textContent = (current.artist || "Unknown artist") + " | " + (current.album || "Unknown album") + " | " + (current.year || "Unknown year");
+      const channelOnly = activeChannel.type === "stream" || (activeChannel.mode === "episodic_radio" && !playbackSong);
+      songMetaEl.textContent = channelOnly ? "" : (current.artist || "Unknown artist") + " | " + (current.album || "Unknown album") + " | " + (current.year || "Unknown year");
 
       const coverPath = current.cover_med || current.cover_small || current.cover || "";
-      coverEl.src = coverPath ? (coverBase + coverPath) : "";
-      coverEl.style.visibility = coverPath ? "visible" : "hidden";
+      currentCoverUrl = channelOnly ? activeChannel.image || "" : resolveCoverUrl(coverPath, coverBase);
+      if (currentCoverUrl) coverEl.src = currentCoverUrl;
+      else coverEl.removeAttribute("src");
+      coverEl.style.visibility = currentCoverUrl ? "visible" : "hidden";
 
       rowsEl.innerHTML = "";
       // Skip the first song — it's already shown in the Now Playing section
@@ -1524,6 +1576,7 @@
     async function switchChannel(channelNumber) {
       const nextChannel = CHANNELS.find((channel) => channel.chan === Number(channelNumber));
       if (!nextChannel) return false;
+      channelSelectionChanged = true;
       if (nextChannel.chan === activeChannel.chan) {
         channelSelect.value = String(activeChannel.chan);
         persistPlayerSettings("channel");
@@ -1535,6 +1588,7 @@
       statusRequest += 1;
       activeChannel = nextChannel;
       channelSelect.value = String(activeChannel.chan);
+      updateChannelPresentation();
       persistPlayerSettings("channel");
       playbackSong = null;
       channelData = null;
@@ -1570,7 +1624,6 @@
 
       if (!currentSong) return base;
 
-      const coverPath = currentSong.cover_med || currentSong.cover_small || currentSong.cover || "";
       return {
         ...base,
         title: currentSong.title,
@@ -1579,8 +1632,8 @@
         year: currentSong.year,
         song_id: currentSong.song_id,
         listener_rating: currentSong.listener_rating,
-        cover_url: coverPath ? lastCoverBaseUrl + coverPath : "",
-        progress: {
+        cover_url: currentCoverUrl,
+        progress: activeChannel.type === "stream" || (activeChannel.mode === "episodic_radio" && !playbackSong) ? null : {
           elapsed: getSongElapsed(),
           duration: (currentSong.duration || 0) / 1000
         }
@@ -1648,9 +1701,10 @@
 
       restoringPlayerSettings = true;
       const restoredChannel = CHANNELS.find((channel) => channel.chan === Number(settings.channel_number));
-      if (restoredChannel) {
+      if (restoredChannel && !channelSelectionChanged) {
         activeChannel = restoredChannel;
         channelSelect.value = String(activeChannel.chan);
+        updateChannelPresentation();
       }
       if (Object.prototype.hasOwnProperty.call(settings, "volume_percent")) {
         setVolumePercent(settings.volume_percent);
@@ -1658,7 +1712,7 @@
       restoringPlayerSettings = false;
       console.log("[rp-widget] player_settings restore applied", { settings: getPlayerSettings(), shouldResume: settings.player_state === "playing" });
 
-      if (settings.player_state === "playing") {
+      if (settings.player_state === "playing" && !channelSelectionChanged && playerState !== "starting" && !isPlaying) {
         void startPlayback();
       }
       await fetchNowPlaying();
@@ -1669,7 +1723,7 @@
       isPlaying = false;
       playerState = "starting";
       try {
-        if (!await blockPlayer.start(activeChannel.chan) || request !== playbackRequest) return false;
+        if (!await blockPlayer.start(activeChannel.chan, activeChannel.type) || request !== playbackRequest) return false;
         isPlaying = true;
         playerState = "playing";
         setProgressTimer(true);
@@ -1695,6 +1749,7 @@
       isPlaying = false;
       playerState = "paused";
       playbackSong = null;
+      updateChannelPresentation();
       if (refreshLive) {
         renderPlayer();
         setProgressTimer(true);
@@ -1724,7 +1779,7 @@
         "Control commands include a target player ID:",
         "- `/ww.rp.play <id> [local]` - Start playback",
         "- `/ww.rp.pause <id> [local]` - Pause playback",
-        "- `/ww.rp.channel <id> <chan> [local]` - Switch channel (`0`, `1`, `2`, `3`, or `5`)",
+        "- `/ww.rp.channel <id> <chan> [local]` - Switch channel (" + CHANNELS.map(channel => channel.chan + " " + channel.title).join(", ") + ")",
         "- `/ww.rp.volume <id> <percent> [local]` - Set volume from `0` to `100`",
         "- `/ww.rp.status <id> [local]` - Return player, channel, volume, and now-playing status",
         "- `/ww.rp.help [id] [local]` - Show this help",
@@ -1824,7 +1879,9 @@
       clearTimeout(pollTimer);
       try {
         setStatus("Updating recent tracks...", false);
-        const data = await fetchRadioData(getChannelApiUrl(channel));
+        const data = channel.mode === "episodic_radio"
+          ? { song: [{ title: channel.title, channel, duration: 0 }], channel, refresh: 180 }
+          : await fetchRadioData(getChannelApiUrl(channel));
         if (request !== statusRequest || channel !== activeChannel) return;
         channelData = data;
         renderPlayer();
@@ -1867,6 +1924,16 @@
     });
 
     playerIdButtonEl.addEventListener("click", openPlayerIdDialog);
+    coverEl.addEventListener("error", () => {
+      const fallback = activeChannel.image || "";
+      if (fallback && currentCoverUrl !== fallback) {
+        currentCoverUrl = fallback;
+        coverEl.src = fallback;
+      } else {
+        currentCoverUrl = "";
+        coverEl.style.visibility = "hidden";
+      }
+    });
     playerIdCancelButtonEl.addEventListener("click", () => playerIdDialogEl.close());
     infoButtonEl.addEventListener("click", openInfoDialog);
     infoCloseButtonEl.addEventListener("click", () => infoDialogEl.close());
@@ -1911,8 +1978,9 @@
       logPlayerIdDiagnostic("startup", { alias: sdk.alias, guid: sdk.guid });
       void sdk.setMessageFilters(["/ww.rp"]).catch(() => {});
       void resolvePlayerId();
-      void restorePlayerSettings();
-      fetchNowPlaying();
+      await loadChannels();
+      await restorePlayerSettings();
+      void fetchNowPlaying();
     }
 
     sdk.ready.then(startWidget).catch((err) => {

@@ -1,6 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { BlockPlayer } from "../block-player.js";
+import { BlockPlayer, resolveCoverUrl } from "../block-player.js";
+
+test("resolves episode artwork to the original media and keeps ordinary covers unchanged", () => {
+  const base = "https://img.radioparadise.com/";
+  assert.equal(resolveCoverUrl("strapi-media/uploads/w_200/episode.jpg", base), "https://vsh-sdata.radioparadise.com/uploads/episode.jpg");
+  assert.equal(resolveCoverUrl("covers/m/123.jpg", base), "https://img.radioparadise.com/covers/m/123.jpg");
+  assert.equal(resolveCoverUrl("", base), "");
+  assert.equal(resolveCoverUrl("https://other.example/strapi-media/uploads/w_200/episode.jpg", base), "https://other.example/strapi-media/uploads/w_200/episode.jpg");
+});
 
 class FakeAudio extends EventTarget {
   currentTime = 0;
@@ -135,4 +143,33 @@ test("pause prevents a prefetched continuation from restarting playback", async 
   await advancing;
   assert.equal(audio.paused, true);
   assert.equal(audio.src, fixture().url);
+});
+
+test("live streams play without seeking or block prefetch", async () => {
+  let requests = 0;
+  const { audio, player, tracks, errors } = setup(async () => {
+    requests += 1;
+    return fixture({ url: "https://stream.radioparadise.com/sanctuary", cue: 0, length: "0", song: [{ title: "Sanctuary", duration: "-1" }] });
+  });
+  Object.defineProperty(audio, "currentTime", { get: () => 0, set: () => { throw new Error("Live stream is not seekable"); } });
+  assert.equal(await player.start(11, "stream"), true);
+  assert.equal(audio.paused, false);
+  assert.equal(tracks[0].title, "Sanctuary");
+  audio.dispatchEvent(new Event("timeupdate"));
+  assert.equal(requests, 1);
+  assert.equal(player.position(), 0);
+  audio.dispatchEvent(new Event("ended"));
+  assert.equal(errors[0].message, "Live stream ended");
+});
+
+test("episodic blocks use media duration when the API reports zero length", async () => {
+  let requests = 0;
+  const { audio, player } = setup(async () => { requests += 1; return fixture({ length: 0 }); });
+  audio.duration = 200;
+  await player.start(2050);
+  assert.equal(requests, 1);
+  audio.currentTime = 175;
+  player.update();
+  await player.prefetch();
+  assert.equal(requests, 2);
 });

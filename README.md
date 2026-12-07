@@ -4,8 +4,9 @@ A Kilroy webwidget for Radio Paradise now-playing data and lightweight player co
 
 ## Files
 
-- `radio-paradise-now-playing.html` - The widget UI and runtime logic.
+- `index.html` - The widget UI and runtime logic.
 - `block-player.js` - Cue-based block playback, song timing, and block continuation.
+- `channels.js` - Catalog validation and fallback channel definitions.
 - `tests/` - Playback and command-routing regression tests (`node --test tests/*.test.mjs`).
 - `INTEGRATION_PLAN.md` - Implementation notes and design history.
 
@@ -19,13 +20,15 @@ import { initWebWidget } from "/apps/kilroy.utils/lib/kilroy/js/webwidget_sdk.js
 
 It initializes the SDK with `focusBridgeEnabled: true`, receives Kilroy runtime bootstrap values from the URL, and registers `/ww.rp` message filters for slash-command handling.
 
-Radio Paradise API requests use the Kilroy `get_url` webhook. Playback uses `/api/play`, the same block-playback API used by Radio Paradise's web player. The returned audio URL is loaded directly in an HTML `Audio` object and sought to the server's `cue` (milliseconds). Track changes, ratings, and progress follow the song offsets (`elapsed`, also milliseconds) against `audio.currentTime`, not the computer clock.
+The info dialog displays `WIDGET_VERSION` and `WIDGET_BUILD` from `index.html`. Increment the version and update the UTC build timestamp when releasing an updated widget; these values do not change automatically when the page reloads.
+
+Radio Paradise API requests use the Kilroy `get_url` webhook. The selector loads Radio Paradise's `/api/list_chan?source=24` catalog at startup, falling back to the known channel list if discovery fails. Playback uses `/api/play`, the same playback API used by Radio Paradise's web player. For block channels, the returned audio URL is loaded directly in an HTML `Audio` object and sought to the server's `cue` (milliseconds). Track changes, ratings, and progress follow the song offsets (`elapsed`, also milliseconds) against `audio.currentTime`, not the computer clock.
 
 At a block boundary, the widget continues with `action=play`, the previous `end_event`, and the last song's episode/slice/type fields. It prefetches continuation metadata near the end of each block. A new play/resume starts at the current live cue. Pause stops audio and cancels pending playback work, but the display keeps following live channel status and wall-clock progress. Channel changes also cancel pending playback work.
 
 The progress row shows elapsed time on the left and total duration on the right. When the progress panel is 260px wide or narrower, it shows only remaining time on the right (for example, `-2:14`). These values follow media position during playback and the live broadcast clock while paused. At compact widths (640px and below), progress and player controls each span the full content width below the artwork, song details, and rating.
 
-The requested format is 320 kbps AAC, or FLAC when the browser lacks AAC support and supports FLAC. Radio Paradise may limit formats/bitrates for individual channels. There is no fallback to the continuous `stream.radioparadise.com` feeds: those can lag the block player and channel status by multiple songs.
+The requested block format is 320 kbps AAC, or FLAC when the browser lacks AAC support and supports FLAC. Radio Paradise may limit formats/bitrates for individual channels. Sanctuary is a continuous AAC stream and requires a browser that can decode it; it has no song progress or recent-track list. Radio 2050 is episodic: while playing, the widget shows the episode and its progress; when paused, it shows the channel rather than an unrelated track history. Other block channels do not fall back to continuous streams, which can lag their status by multiple songs.
 
 The channel-wide `nowplaying_list_v2022` endpoint is still polled for recent history and for the live display when audio is not playing. During playback, this polling cannot replace the audio-selected current track. Playback uses a randomly generated, page-session Radio Paradise player ID, separate from the user-configured Kilroy command-routing ID. Playback state, current channel, audio URL, current track metadata, and volume remain exposed through `/ww.rp.status`.
 
@@ -36,13 +39,13 @@ The widget fills its iframe height. Expanded recent tracks occupy the space belo
 Use the Kilroy public web root URL and include the bootstrap placeholder so `kilroy.groups` can inject the widget alias, GUID, auth, routing, and swarm parameters:
 
 ```text
-/kilroypublic/webwidgets/radio-paradise/radio-paradise-now-playing.html?{{bootstrap_args}}
+/kilroypublic/webwidgets/radio-paradise/index.html?{{bootstrap_args}}
 ```
 
 To preconfigure the player ID in the URL, append it after the bootstrap args with `&id=...`:
 
 ```text
-/kilroypublic/webwidgets/radio-paradise/radio-paradise-now-playing.html?{{bootstrap_args}}&id=<player-id>
+/kilroypublic/webwidgets/radio-paradise/index.html?{{bootstrap_args}}&id=<player-id>
 ```
 
 Use `&{{bootstrap_args}}` instead of `?{{bootstrap_args}}` only if the URL already has query parameters before the bootstrap placeholder.
@@ -110,8 +113,12 @@ Channel values are the same numeric values used by the widget dropdown:
 | `2` | RockIt! |
 | `3` | The Globe |
 | `5` | Beyond... |
+| `9` | Velvet |
+| `11` | Sanctuary |
+| `13` | ParaSoul |
 | `42` | Serenity |
 | `945` | KFAT |
+| `2050` | Radio 2050 |
 
 ## Responses
 

@@ -1,3 +1,13 @@
+export function resolveCoverUrl(path, base) {
+  if (!path) return "";
+  const url = new URL(path, base);
+  if (url.hostname === "img.radioparadise.com" && /^\/strapi-media\/uploads\/w_\d+\//.test(url.pathname)) {
+    url.hostname = "vsh-sdata.radioparadise.com";
+    url.pathname = url.pathname.replace(/^\/strapi-media\/uploads\/w_\d+\//, "/uploads/");
+  }
+  return url.href;
+}
+
 export class BlockPlayer {
   constructor({ audio, request, sessionId, onTrack, onError, bitrate = 3 }) {
     this.audio = audio;
@@ -46,10 +56,11 @@ export class BlockPlayer {
     return Object.values(block?.song || {}).sort((left, right) => Number(left.elapsed) - Number(right.elapsed));
   }
 
-  async start(channel) {
+  async start(channel, type = "block") {
     this.stop();
     const generation = this.generation;
     this.channel = channel;
+    this.isStream = type === "stream";
     this.active = true;
     this.block = null;
     this.track = null;
@@ -87,7 +98,7 @@ export class BlockPlayer {
     this.audio.src = block.url;
     this.audio.load();
     if (!await ready || !this.isCurrent(generation)) return false;
-    this.audio.currentTime = Number(block.cue) / 1000;
+    if (!this.isStream) this.audio.currentTime = Number(block.cue) / 1000;
     await this.audio.play();
     if (!this.isCurrent(generation)) return false;
     this.update();
@@ -98,7 +109,7 @@ export class BlockPlayer {
     if (!this.active || !this.block) return;
     const position = this.audio.currentTime * 1000;
     const songs = this.songs();
-    const song = songs.filter(candidate => Number(candidate.elapsed) <= position).pop();
+    const song = this.isStream ? songs[0] : songs.filter(candidate => Number(candidate.elapsed) <= position).pop();
     if (song && song !== this.track) {
       this.track = song;
       this.onTrack({
@@ -107,11 +118,12 @@ export class BlockPlayer {
         channel: this.block.channel, chan: this.channel
       }, (this.block.image_base || "https://img.radioparadise.com/").replace(/^\/\//, "https://"));
     }
-    if (Number(this.block.length) * 1000 - position <= 30000) this.prefetch();
+    const blockDuration = Number(this.block.length) > 0 ? Number(this.block.length) : this.audio.duration;
+    if (!this.isStream && Number.isFinite(blockDuration) && blockDuration > 0 && blockDuration * 1000 - position <= 30000) this.prefetch();
   }
 
   position() {
-    return this.track ? Math.max(0, this.audio.currentTime - Number(this.track.elapsed) / 1000) : 0;
+    return this.track && !this.isStream ? Math.max(0, this.audio.currentTime - Number(this.track.elapsed) / 1000) : 0;
   }
 
   prefetch() {
@@ -124,6 +136,10 @@ export class BlockPlayer {
 
   async advance() {
     if (!this.active || !this.block || this.advancing) return;
+    if (this.isStream) {
+      this.fail(new Error("Live stream ended"));
+      return;
+    }
     const generation = this.generation;
     this.advancing = true;
     try {

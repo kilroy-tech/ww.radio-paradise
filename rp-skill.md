@@ -72,8 +72,14 @@ Display help documentation for all available commands.
 | 2 | RockIt! |
 | 3 | The Globe |
 | 5 | Beyond... |
+| 9 | Velvet |
+| 11 | Sanctuary |
+| 13 | ParaSoul |
 | 42 | Serenity |
 | 945 | KFAT |
+| 2050 | Radio 2050 |
+
+The widget loads Radio Paradise's current channel catalog at startup, so additional channels may be available. Check `/ww.rp.help` for the current channel IDs.
 
 ## Response Format
 The webwidget responds in chat as:
